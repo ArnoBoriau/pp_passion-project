@@ -1,8 +1,10 @@
-<!-- Text inside any element with `data-colour` starts grey and cycles through the rainbow once hovered.
+<!-- Text inside any element with `data-colour` starts grey and cycles through the rainbow once hovered,
+     then fades back to grey a while after the pointer leaves.
      data-colour="letters" colours letter by letter, otherwise it goes word by word. -->
 <script>
 	const cycle = 6000; // ms for one full rainbow, also set in the CSS below
 	const step = 250; // ms between neighbours, so the colours travel as a wave
+	const colourTime = 4000; // ms before something left alone starts fading to grey
 	let index = 0;
 
 	for (const element of document.querySelectorAll<HTMLElement>('[data-colour]')) {
@@ -36,14 +38,36 @@
 		}
 	}
 
+	const greyTarget = (event: Event) =>
+		event.target instanceof HTMLElement && event.target.matches('.grey') ? event.target : null;
+	const timers = new Map<HTMLElement, number>();
+
 	// Also fires on tap, so it works on touch screens.
 	document.addEventListener('pointerover', (event) => {
-		const target = event.target;
-		if (!(target instanceof HTMLElement) || !target.matches('.grey:not(.coloured)')) return;
-		// Join the wave where it is now, however late this one is hovered.
-		const phase = (performance.now() + cycle - ((Number(target.dataset.index) * step) % cycle)) % cycle;
-		target.style.animationDelay = `${-phase}ms`;
-		target.classList.add('coloured');
+		const target = greyTarget(event);
+		if (!target) return;
+		clearTimeout(timers.get(target));
+		if (!target.classList.contains('cycling')) {
+			// Join the wave where it is now, however late this one is hovered.
+			const phase = (performance.now() + cycle - ((Number(target.dataset.index) * step) % cycle)) % cycle;
+			target.style.animationDelay = `${-phase}ms`;
+		}
+		target.classList.add('cycling', 'coloured');
+	});
+
+	document.addEventListener('pointerout', (event) => {
+		const target = greyTarget(event);
+		if (!target) return;
+		clearTimeout(timers.get(target));
+		timers.set(target, window.setTimeout(() => target.classList.remove('coloured'), colourTime));
+	});
+
+	// Keep cycling during the fade, and stop once it is fully grey again.
+	document.addEventListener('transitionend', (event) => {
+		const target = greyTarget(event);
+		if (event.propertyName === '--amount' && target && !target.classList.contains('coloured')) {
+			target.classList.remove('cycling');
+		}
 	});
 </script>
 
@@ -79,11 +103,15 @@
 		--amount: 0%;
 		position: relative;
 		color: color-mix(in srgb, var(--rainbow) var(--amount), currentColor);
-		transition: --amount 0.5s ease-out;
+		transition: --amount 2s ease-in-out;
 	}
 
 	.grey.coloured {
 		--amount: 100%;
+		transition-duration: 0.5s;
+	}
+
+	.grey.cycling {
 		animation: rainbow 6s linear infinite;
 	}
 
@@ -101,14 +129,15 @@
 		opacity: 0;
 		transform: translate(-50%, -50%) scale(0.2);
 		transition:
-			opacity 1.2s ease-out,
-			transform 1.2s ease-out;
+			opacity 2s ease-in-out,
+			transform 2s ease-in-out;
 		pointer-events: none;
 	}
 
 	.grey-letter.coloured::before {
 		opacity: 0.06;
 		transform: translate(-50%, -50%);
+		transition-duration: 1.2s;
 	}
 
 	.visually-hidden {
@@ -123,11 +152,11 @@
 	@media (prefers-reduced-motion: reduce) {
 		.grey,
 		.grey-letter::before {
-			transition: none;
+			transition: none !important;
 		}
 
 		/* Still a rainbow, just not a moving one */
-		.grey.coloured {
+		.grey.cycling {
 			animation-play-state: paused;
 		}
 	}
