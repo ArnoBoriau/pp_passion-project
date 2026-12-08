@@ -1,0 +1,138 @@
+---
+import { render } from 'astro:content';
+import FormattedDate from '../../components/FormattedDate.astro';
+import Layout from '../../layouts/Layout.astro';
+import { getReports } from '../../reports';
+
+export async function getStaticPaths() {
+	const reports = await getReports();
+	return reports.map((report, i) => ({
+		params: { id: report.id },
+		props: { report, newer: reports[i - 1], older: reports[i + 1] },
+	}));
+}
+
+const { report, newer, older } = Astro.props;
+const { Content } = await render(report);
+---
+
+<Layout title={`${report.data.title} | Out of Grey`} description={report.data.summary}>
+	<main>
+		<a href="/">← All reports</a>
+		<article>
+			<h1 data-colour="words">{report.data.title}</h1>
+			<div class="columns">
+				<p class="date"><FormattedDate date={report.data.date} /></p>
+				<div class="body"><Content /></div>
+			</div>
+		</article>
+		{
+			(newer || older) && (
+				<nav aria-label="Other reports">
+					{older && <a href={`/reports/${older.id}/`}>← {older.data.title}</a>}
+					{newer && <a class="newer" href={`/reports/${newer.id}/`}>{newer.data.title} →</a>}
+				</nav>
+			)
+		}
+	</main>
+</Layout>
+
+<style>
+	main {
+		max-width: 76rem;
+		margin: 0 auto;
+		padding: 2.5rem var(--gutter) 0;
+	}
+
+	a {
+		color: inherit;
+	}
+
+	h1 {
+		margin: clamp(3rem, 9vw, 7rem) 0 0;
+		font-size: clamp(2.75rem, 10vw, 8.5rem);
+		font-weight: 900;
+		line-height: 0.95;
+		letter-spacing: -0.045em;
+		text-wrap: balance;
+		overflow-wrap: break-word;
+	}
+
+	.columns {
+		display: grid;
+		grid-template-columns: 1fr minmax(0, 42rem);
+		gap: 1.5rem 3rem;
+		margin-top: 2rem;
+		padding-top: 2rem;
+		border-top: 2px solid #1f1f1f;
+	}
+
+	@media (max-width: 50rem) {
+		.columns {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	.date {
+		margin: 0;
+		color: #666;
+	}
+
+	/* What comes out of the Markdown files */
+	article {
+		font-size: 1.125rem;
+		line-height: 1.6;
+		overflow-wrap: break-word;
+
+		& .body > :global(:first-child) {
+			margin-top: 0;
+		}
+
+		& :global(h2) {
+			margin: 3.5rem 0 0.75rem;
+			font-size: 2rem;
+			font-weight: 800;
+			line-height: 1.1;
+			letter-spacing: -0.025em;
+		}
+
+		& :global(a) {
+			color: inherit;
+		}
+
+		& :global(img),
+		& :global(video) {
+			max-width: 100%;
+			height: auto;
+		}
+
+		& :global(blockquote) {
+			margin: 1.5rem 0;
+			padding-left: 1rem;
+			border-left: 3px solid #bbb;
+			color: #666;
+		}
+
+		& :global(pre) {
+			padding: 1rem;
+			border-radius: 0.5rem;
+			font-size: 0.875rem;
+			overflow-x: auto;
+		}
+	}
+
+	nav {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1rem;
+		margin-top: 4rem;
+		padding-top: 1.5rem;
+		border-top: 2px solid #1f1f1f;
+		font-size: 1.25rem;
+		font-weight: 700;
+	}
+
+	.newer {
+		margin-left: auto;
+	}
+</style>

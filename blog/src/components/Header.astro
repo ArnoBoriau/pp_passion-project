@@ -1,37 +1,49 @@
+---
+import Landscape from './Landscape.astro';
+---
+
 <header>
-	<h1 data-colour="letters">Out of Grey</h1>
-	<p class="tagline" data-colour>Rediscovering colour, emotion and excitement.</p>
-	<p data-colour>
-		Out of Grey is an interactive story about a world that looks perfectly normal, except that
-		everything in it is white or grey. The further you explore, the more colour you find, and the
-		more you realise how much is still out there. I hope it makes you want to get out and cross
-		something off your own bucket list.
-	</p>
+	<Landscape>
+		<h1 data-colour="letters"><span class="line">Out of</span> <span class="line">Grey</span></h1>
+	</Landscape>
+	<div class="intro">
+		<p class="tagline" data-colour>Rediscovering colour, emotion and excitement.</p>
+		<p data-colour>
+			Out of Grey is an interactive story about a world that looks perfectly normal, except that
+			everything in it is white or grey. The further you explore, the more colour you find, and the
+			more you realise how much is still out there. I hope it makes you want to get out and cross
+			something off your own bucket list.
+		</p>
+	</div>
 </header>
 
 <style>
-	header {
-		max-width: 38rem;
+	.intro {
+		display: grid;
+		grid-template-columns: 2fr 3fr;
+		gap: 2rem 4rem;
+		max-width: 76rem;
 		margin: 0 auto;
-		padding: clamp(3rem, 12vh, 8rem) 1.5rem 3rem;
-	}
-
-	h1 {
-		margin: 0;
-		font-size: clamp(2.75rem, 9vw, 4.5rem);
-		line-height: 1.05;
-		letter-spacing: -0.03em;
+		padding: clamp(3rem, 10vw, 8rem) var(--gutter);
 	}
 
 	p {
 		margin: 0;
-		font-size: 1.125rem;
+		font-size: clamp(1.125rem, 1.6vw, 1.375rem);
 		line-height: 1.6;
 	}
 
 	.tagline {
-		margin: 0.75rem 0 2rem;
-		color: #666;
-		font-size: 1.25rem;
+		font-size: clamp(1.75rem, 3.4vw, 3rem);
+		font-weight: 800;
+		line-height: 1.1;
+		letter-spacing: -0.025em;
+		text-wrap: balance;
+	}
+
+	@media (max-width: 50rem) {
+		.intro {
+			grid-template-columns: 1fr;
+		}
 	}
 </style>

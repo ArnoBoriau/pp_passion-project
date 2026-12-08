@@ -1,0 +1,170 @@
+---
+import { getReports } from '../reports';
+import FormattedDate from './FormattedDate.astro';
+
+const reports = await getReports();
+---
+
+<main>
+	<div class="heading">
+		<h2 data-colour>Reports</h2>
+		<button type="button" id="reverse-order" title="Reverse the order">
+			<span data-colour>Newest first ↓</span>
+			<span data-colour hidden>Oldest first ↑</span>
+		</button>
+	</div>
+	<ol id="reports">
+		{
+			reports.map(({ id, data }) => (
+				<li data-card>
+					<div class="top">
+						<h3>
+							<a href={`/reports/${id}/`} data-colour>{data.title}</a>
+							{data.draft && <small>(draft)</small>}
+						</h3>
+						<span class="date" data-colour>
+							<FormattedDate date={data.date} />
+						</span>
+					</div>
+					<p data-colour>{data.summary}</p>
+				</li>
+			))
+		}
+	</ol>
+</main>
+
+<script>
+	const button = document.querySelector<HTMLButtonElement>('#reverse-order')!;
+	const list = document.querySelector<HTMLOListElement>('#reports')!;
+
+	button.addEventListener('click', () => {
+		list.append(...[...list.children].reverse());
+		for (const label of button.children) label.toggleAttribute('hidden');
+	});
+</script>
+
+<style>
+	main {
+		max-width: 76rem;
+		margin: 0 auto;
+		padding: 0 var(--gutter);
+	}
+
+	.heading {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	button {
+		padding: 0.5rem 0;
+		border: 0;
+		background: none;
+		color: #666;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	h2 {
+		margin: 0;
+		font-size: clamp(1.75rem, 3.4vw, 3rem);
+		font-weight: 800;
+		letter-spacing: -0.025em;
+	}
+
+	ol {
+		margin: 1rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		position: relative;
+		padding: clamp(1.5rem, 3vw, 2.5rem) 0;
+		border-top: 2px solid #1f1f1f;
+		color: #666;
+	}
+
+	li:last-child {
+		border-bottom: 2px solid #1f1f1f;
+	}
+
+	.top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.date {
+		white-space: nowrap;
+	}
+
+	h3 {
+		margin: 0;
+		color: #1f1f1f;
+		font-size: clamp(1.75rem, 5vw, 4rem);
+		font-weight: 800;
+		line-height: 1.05;
+		letter-spacing: -0.035em;
+	}
+
+	a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	/* Stretches the link over the whole card */
+	a::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	/* The light behind the card, using the rainbow from ColourIn.astro */
+	li::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 0;
+		/* Fades out to the sides, while the lines hold the colour in above and below */
+		mask-image: linear-gradient(
+			to right,
+			transparent,
+			rgb(0 0 0 / 0.16) 8%,
+			rgb(0 0 0 / 0.5) 18%,
+			rgb(0 0 0 / 0.84) 28%,
+			black 38%,
+			black 62%,
+			rgb(0 0 0 / 0.84) 72%,
+			rgb(0 0 0 / 0.5) 82%,
+			rgb(0 0 0 / 0.16) 92%,
+			transparent
+		);
+		/* A brighter version of the text colours */
+		background: hsl(from var(--rainbow) h 95% 72%);
+		opacity: 0;
+		transition: opacity 0.1s ease-out;
+		animation: rainbow 18s linear infinite;
+	}
+
+	li:hover::before,
+	li:focus-within::before {
+		opacity: 0.45;
+		transition-duration: 0.25s;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		li::before {
+			transition: none;
+			animation-play-state: paused;
+		}
+	}
+
+	p {
+		margin: 0;
+		line-height: 1.6;
+	}
+</style>
