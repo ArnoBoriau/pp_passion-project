@@ -1,0 +1,95 @@
+<!-- Text inside any element with `data-colour` starts grey and keeps its colour once hovered.
+     data-colour="letters" colours letter by letter, otherwise it goes word by word. -->
+<script>
+	const colours = ['#c2255c', '#b34700', '#8a6100', '#2b7a34', '#0b7285', '#1864ab', '#6741d9'];
+
+	for (const element of document.querySelectorAll<HTMLElement>('[data-colour]')) {
+		const byLetter = element.dataset.colour === 'letters';
+		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+		const texts: Text[] = [];
+		while (walker.nextNode()) texts.push(walker.currentNode as Text);
+
+		for (const text of texts) {
+			const wrapper = document.createElement('span');
+			for (const part of text.data.split(byLetter ? /(?=.)/su : /(\s+)/)) {
+				if (!part.trim()) {
+					wrapper.append(part);
+					continue;
+				}
+				const span = document.createElement('span');
+				span.className = byLetter ? 'grey grey-letter' : 'grey';
+				span.textContent = part;
+				wrapper.append(span);
+			}
+			if (byLetter) {
+				// Screen readers get the whole text instead of loose letters.
+				const spoken = document.createElement('span');
+				spoken.className = 'visually-hidden';
+				spoken.textContent = text.data;
+				wrapper.ariaHidden = 'true';
+				text.before(spoken);
+			}
+			text.replaceWith(wrapper);
+		}
+	}
+
+	let next = 0;
+	// Also fires on tap, so it works on touch screens.
+	document.addEventListener('pointerover', (event) => {
+		const target = event.target;
+		if (!(target instanceof HTMLElement) || !target.matches('.grey:not(.coloured)')) return;
+		target.style.color = colours[next++ % colours.length];
+		target.classList.add('coloured');
+	});
+</script>
+
+<style is:global>
+	body {
+		overflow-x: clip;
+	}
+
+	.grey {
+		position: relative;
+		transition: color 0.5s ease-out;
+	}
+
+	/* A soft bloom of colour behind each title letter */
+	.grey-letter::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		top: 50%;
+		left: 50%;
+		width: 3.5em;
+		height: 3.5em;
+		border-radius: 50%;
+		background: radial-gradient(closest-side, currentColor, transparent);
+		opacity: 0;
+		transform: translate(-50%, -50%) scale(0.2);
+		transition:
+			opacity 1.2s ease-out,
+			transform 1.2s ease-out;
+		pointer-events: none;
+	}
+
+	.grey-letter.coloured::before {
+		opacity: 0.06;
+		transform: translate(-50%, -50%);
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.grey,
+		.grey-letter::before {
+			transition: none;
+		}
+	}
+</style>
