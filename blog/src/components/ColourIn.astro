@@ -1,10 +1,15 @@
-<!-- Text inside any element with `data-colour` starts grey and cycles through the rainbow once hovered,
-     then fades back to grey a while after the pointer leaves.
-     data-colour="letters" colours letter by letter, otherwise it goes word by word. -->
+<!-- A circle around the cursor leaves a trail of rainbow colour that fades back to grey.
+     Text inside any element with `data-colour` colours in too when the circle touches it:
+     data-colour="letters" goes letter by letter, otherwise it goes word by word. -->
+<canvas id="colour-trail" aria-hidden="true"></canvas>
+<div id="colour-circle" aria-hidden="true"></div>
+
 <script>
-	const cycle = 6000; // ms for one full rainbow, also set in the CSS below
-	const step = 250; // ms between neighbours, so the colours travel as a wave
-	const colourTime = 4000; // ms before something left alone starts fading to grey
+	const cycle = 18000; // ms for one full rainbow, also set in the CSS below
+	const step = 60; // ms between neighbours, so the colours travel as a wave
+	const colourTime = 2000; // ms before something left alone starts fading to grey
+	const fadeTime = 2000; // ms the fade takes, also set in the CSS below
+	const radius = 70; // px, size of the circle and its touch area
 	let index = 0;
 
 	for (const element of document.querySelectorAll<HTMLElement>('[data-colour]')) {
@@ -21,7 +26,7 @@
 					continue;
 				}
 				const span = document.createElement('span');
-				span.className = byLetter ? 'grey grey-letter' : 'grey';
+				span.className = 'grey';
 				span.textContent = part;
 				span.dataset.index = String(index++);
 				wrapper.append(span);
@@ -38,34 +43,145 @@
 		}
 	}
 
-	const greyTarget = (event: Event) =>
-		event.target instanceof HTMLElement && event.target.matches('.grey') ? event.target : null;
+	const circle = document.querySelector<HTMLElement>('#colour-circle')!;
+	const canvas = document.querySelector<HTMLCanvasElement>('#colour-trail')!;
+	const context = canvas.getContext('2d')!;
+	const words = [...document.querySelectorAll<HTMLElement>('.grey')];
+	const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+	circle.style.width = circle.style.height = `${radius * 2}px`;
+
+	// --- Text ---
+	const touched = new Set<HTMLElement>();
 	const timers = new Map<HTMLElement, number>();
 
-	// Also fires on tap, so it works on touch screens.
-	document.addEventListener('pointerover', (event) => {
-		const target = greyTarget(event);
-		if (!target) return;
-		clearTimeout(timers.get(target));
-		if (!target.classList.contains('cycling')) {
-			// Join the wave where it is now, however late this one is hovered.
-			const phase = (performance.now() + cycle - ((Number(target.dataset.index) * step) % cycle)) % cycle;
-			target.style.animationDelay = `${-phase}ms`;
+	function colourWord(word: HTMLElement) {
+		clearTimeout(timers.get(word));
+		if (!word.classList.contains('cycling')) {
+			// Join the wave where it is now, however late this one is touched.
+			const phase = (performance.now() + cycle - ((Number(word.dataset.index) * step) % cycle)) % cycle;
+			word.style.animationDelay = `${-phase}ms`;
 		}
-		target.classList.add('cycling', 'coloured');
+		word.classList.add('cycling', 'coloured');
+		touched.add(word);
+	}
+
+	function releaseWord(word: HTMLElement) {
+		touched.delete(word);
+		timers.set(word, window.setTimeout(() => word.classList.remove('coloured'), colourTime));
+	}
+
+	type Point = { x: number; y: number };
+
+	// `path` holds every spot the circle passed since the last move, ending where it is now.
+	function touchWords(path: Point[]) {
+		const rects = words.map((word) => word.getBoundingClientRect());
+		words.forEach((word, i) => {
+			const rect = rects[i];
+			const reaches = ({ x, y }: Point) =>
+				Math.hypot(
+					x - Math.max(rect.left, Math.min(x, rect.right)),
+					y - Math.max(rect.top, Math.min(y, rect.bottom))
+				) < radius;
+			if (path.some(reaches)) colourWord(word);
+			if (touched.has(word) && !reaches(path[path.length - 1])) releaseWord(word);
+		});
+	}
+
+	// --- Trail ---
+	// One ready-made soft blob per hue, which is much cheaper than drawing gradients every frame.
+	const blobs = Array.from({ length: 36 }, (_, i) => {
+		const blob = document.createElement('canvas');
+		blob.width = blob.height = radius * 2;
+		const ctx = blob.getContext('2d')!;
+		const gradient = ctx.createRadialGradient(radius, radius, 0, radius, radius, radius);
+		gradient.addColorStop(0, `hsl(${i * 10} 90% 65% / 0.4)`);
+		gradient.addColorStop(0.6, `hsl(${i * 10} 90% 65% / 0.25)`);
+		gradient.addColorStop(1, `hsl(${i * 10} 90% 65% / 0)`);
+		ctx.fillStyle = gradient;
+		ctx.fillRect(0, 0, radius * 2, radius * 2);
+		return blob;
 	});
 
-	document.addEventListener('pointerout', (event) => {
-		const target = greyTarget(event);
-		if (!target) return;
-		clearTimeout(timers.get(target));
-		timers.set(target, window.setTimeout(() => target.classList.remove('coloured'), colourTime));
+	let trail: (Point & { hue: number; born: number })[] = []; // in page coordinates
+	let nextHue = 0;
+	let drawing = false;
+
+	function addToTrail({ x, y }: Point) {
+		trail.push({ x: x + scrollX, y: y + scrollY, hue: nextHue, born: performance.now() });
+		nextHue += 0.12;
+		if (!drawing) {
+			drawing = true;
+			requestAnimationFrame(draw);
+		}
+	}
+
+	function draw() {
+		const now = performance.now();
+		const shift = reducedMotion.matches ? 0 : (now / cycle) * blobs.length;
+		trail = trail.filter(({ born }) => now - born < colourTime + fadeTime);
+		context.clearRect(0, 0, canvas.width, canvas.height);
+		for (const { x, y, hue, born } of trail) {
+			context.globalAlpha = Math.min(1, 1 - (now - born - colourTime) / fadeTime);
+			context.drawImage(blobs[Math.floor(hue + shift) % blobs.length], x - scrollX - radius, y - scrollY - radius);
+		}
+		drawing = trail.length > 0;
+		if (drawing) requestAnimationFrame(draw);
+	}
+
+	function resize() {
+		canvas.width = innerWidth;
+		canvas.height = innerHeight;
+	}
+	resize();
+	addEventListener('resize', resize);
+
+	// --- Circle ---
+	const spacing = 20; // px between blobs in the trail
+	let last: Point | null = null; // where the circle is
+	let lastBlob: Point | null = null;
+
+	function move(event: PointerEvent) {
+		const here = { x: event.clientX, y: event.clientY };
+		const path: Point[] = [];
+		if (!lastBlob) {
+			path.push(here);
+		} else {
+			// Fill the gap when the pointer moves fast.
+			const { x, y } = lastBlob;
+			const distance = Math.hypot(here.x - x, here.y - y);
+			for (let d = spacing; d <= distance; d += spacing) {
+				path.push({ x: x + ((here.x - x) * d) / distance, y: y + ((here.y - y) * d) / distance });
+			}
+		}
+		path.forEach(addToTrail);
+		lastBlob = path.at(-1) ?? lastBlob;
+		last = here;
+		touchWords([...path, here]);
+
+		circle.style.translate = `${here.x - radius}px ${here.y - radius}px`;
+		circle.classList.toggle('visible', event.pointerType !== 'touch');
+	}
+
+	function leave() {
+		last = lastBlob = null;
+		circle.classList.remove('visible');
+		[...touched].forEach(releaseWord);
+	}
+
+	document.addEventListener('pointerdown', move);
+	document.addEventListener('pointermove', move);
+	document.addEventListener('pointercancel', leave);
+	document.addEventListener('pointerup', (event) => {
+		if (event.pointerType === 'touch') leave();
 	});
+	document.documentElement.addEventListener('pointerleave', leave);
+	document.addEventListener('scroll', () => last && touchWords([last]), { passive: true });
 
 	// Keep cycling during the fade, and stop once it is fully grey again.
 	document.addEventListener('transitionend', (event) => {
-		const target = greyTarget(event);
-		if (event.propertyName === '--amount' && target && !target.classList.contains('coloured')) {
+		const target = event.target;
+		if (!(target instanceof HTMLElement) || !target.matches('.grey')) return;
+		if (event.propertyName === '--amount' && !target.classList.contains('coloured')) {
 			target.classList.remove('cycling');
 		}
 	});
@@ -95,13 +211,34 @@
 		86% { --rainbow: #6741d9; }
 	}
 
-	body {
-		overflow-x: clip;
+	#colour-trail {
+		position: fixed;
+		z-index: -1;
+		inset: 0;
+		/* Keeps the text readable, however much colour piles up */
+		opacity: 0.25;
+		pointer-events: none;
+	}
+
+	#colour-circle {
+		position: fixed;
+		z-index: 10;
+		top: 0;
+		left: 0;
+		box-sizing: border-box;
+		border: 2px solid #666;
+		border-radius: 50%;
+		opacity: 0;
+		transition: opacity 0.3s;
+		pointer-events: none;
+	}
+
+	#colour-circle.visible {
+		opacity: 0.6;
 	}
 
 	.grey {
 		--amount: 0%;
-		position: relative;
 		color: color-mix(in srgb, var(--rainbow) var(--amount), currentColor);
 		transition: --amount 2s ease-in-out;
 	}
@@ -112,32 +249,7 @@
 	}
 
 	.grey.cycling {
-		animation: rainbow 6s linear infinite;
-	}
-
-	/* A soft bloom of colour behind each title letter */
-	.grey-letter::before {
-		content: '';
-		position: absolute;
-		z-index: -1;
-		top: 50%;
-		left: 50%;
-		width: 3.5em;
-		height: 3.5em;
-		border-radius: 50%;
-		background: radial-gradient(closest-side, currentColor, transparent);
-		opacity: 0;
-		transform: translate(-50%, -50%) scale(0.2);
-		transition:
-			opacity 2s ease-in-out,
-			transform 2s ease-in-out;
-		pointer-events: none;
-	}
-
-	.grey-letter.coloured::before {
-		opacity: 0.06;
-		transform: translate(-50%, -50%);
-		transition-duration: 1.2s;
+		animation: rainbow 18s linear infinite;
 	}
 
 	.visually-hidden {
@@ -150,8 +262,7 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.grey,
-		.grey-letter::before {
+		.grey {
 			transition: none !important;
 		}
 
