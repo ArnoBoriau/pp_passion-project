@@ -10,17 +10,17 @@ const reports = await getReports();
 	<ol>
 		{
 			reports.map(({ id, data }) => (
-				<li>
+				<li data-card>
 					<div class="top">
 						<h3>
 							<a href={`/reports/${id}/`} data-colour>{data.title}</a>
 							{data.draft && <small>(draft)</small>}
 						</h3>
-						<span class="date">
+						<span class="date" data-colour>
 							<FormattedDate date={data.date} />
 						</span>
 					</div>
-					<p>{data.summary}</p>
+					<p data-colour>{data.summary}</p>
 				</li>
 			))
 		}
@@ -50,6 +50,10 @@ const reports = await getReports();
 		padding: 1.5rem 0;
 		border-top: 1px solid #d4d4d4;
 		color: #666;
+	}
+
+	li:last-child {
+		border-bottom: 1px solid #d4d4d4;
 	}
 
 	.top {
@@ -82,8 +86,32 @@ const reports = await getReports();
 		inset: 0;
 	}
 
-	li:hover a {
-		text-decoration: underline;
+	/* The light behind the card, using the rainbow from ColourIn.astro */
+	li::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 0;
+		/* Fades out to the sides, while the lines hold the colour in above and below */
+		mask-image: linear-gradient(to right, transparent, black 20%, black 80%, transparent);
+		/* A brighter version of the text colours */
+		background: hsl(from var(--rainbow) h 95% 72%);
+		opacity: 0;
+		transition: opacity 0.1s ease-out;
+		animation: rainbow 18s linear infinite;
+	}
+
+	li:hover::before,
+	li:focus-within::before {
+		opacity: 0.3;
+		transition-duration: 0.25s;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		li::before {
+			transition: none;
+			animation-play-state: paused;
+		}
 	}
 
 	p {

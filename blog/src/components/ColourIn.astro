@@ -1,6 +1,7 @@
 <!-- A circle around the cursor leaves a trail of rainbow colour that fades back to grey.
      Text inside any element with `data-colour` colours in too when the circle touches it:
-     data-colour="letters" goes letter by letter, otherwise it goes word by word. -->
+     data-colour="letters" goes letter by letter, otherwise it goes word by word.
+     Over an element with `data-card` the circle shrinks, and all the card's text colours in at once. -->
 <canvas id="colour-trail" aria-hidden="true"></canvas>
 <div id="colour-circle" aria-hidden="true"></div>
 
@@ -10,6 +11,7 @@
 	const colourTime = 2000; // ms before something left alone starts fading to grey
 	const fadeTime = 2000; // ms the fade takes, also set in the CSS below
 	const radius = 70; // px, size of the circle and its touch area
+	const cardRadius = 20; // px, the same while over a card
 	let index = 0;
 
 	for (const element of document.querySelectorAll<HTMLElement>('[data-colour]')) {
@@ -48,7 +50,18 @@
 	const context = canvas.getContext('2d')!;
 	const words = [...document.querySelectorAll<HTMLElement>('.grey')];
 	const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-	circle.style.width = circle.style.height = `${radius * 2}px`;
+
+	let card: Element | null = null; // the card under the pointer
+	let reach = radius;
+
+	function setCard(next: Element | null) {
+		card = next;
+		reach = card ? cardRadius : radius;
+		circle.style.width = circle.style.height = `${reach * 2}px`;
+	}
+	setCard(null);
+
+	const cardAt = ({ x, y }: Point) => document.elementFromPoint(x, y)?.closest('[data-card]') ?? null;
 
 	// --- Text ---
 	const touched = new Set<HTMLElement>();
@@ -67,7 +80,9 @@
 
 	function releaseWord(word: HTMLElement) {
 		touched.delete(word);
-		timers.set(word, window.setTimeout(() => word.classList.remove('coloured'), colourTime));
+		// Cards let go right away, so it never looks like two are selected.
+		const wait = word.closest('[data-card]') ? 0 : colourTime;
+		timers.set(word, window.setTimeout(() => word.classList.remove('coloured'), wait));
 	}
 
 	type Point = { x: number; y: number };
@@ -77,13 +92,16 @@
 		const rects = words.map((word) => word.getBoundingClientRect());
 		words.forEach((word, i) => {
 			const rect = rects[i];
+			const wordCard = word.closest('[data-card]');
 			const reaches = ({ x, y }: Point) =>
 				Math.hypot(
 					x - Math.max(rect.left, Math.min(x, rect.right)),
 					y - Math.max(rect.top, Math.min(y, rect.bottom))
-				) < radius;
-			if (path.some(reaches)) colourWord(word);
-			if (touched.has(word) && !reaches(path[path.length - 1])) releaseWord(word);
+				) < reach;
+			// Text in a card only reacts to its own card, not to the circle passing nearby.
+			const isTouched = wordCard ? wordCard === card : reaches(path[path.length - 1]);
+			if (isTouched || (!wordCard && path.some(reaches))) colourWord(word);
+			if (touched.has(word) && !isTouched) releaseWord(word);
 		});
 	}
 
@@ -102,12 +120,12 @@
 		return blob;
 	});
 
-	let trail: (Point & { hue: number; born: number })[] = []; // in page coordinates
+	let trail: (Point & { size: number; hue: number; born: number })[] = []; // in page coordinates
 	let nextHue = 0;
 	let drawing = false;
 
 	function addToTrail({ x, y }: Point) {
-		trail.push({ x: x + scrollX, y: y + scrollY, hue: nextHue, born: performance.now() });
+		trail.push({ x: x + scrollX, y: y + scrollY, size: reach, hue: nextHue, born: performance.now() });
 		nextHue += 0.12;
 		if (!drawing) {
 			drawing = true;
@@ -120,9 +138,10 @@
 		const shift = reducedMotion.matches ? 0 : (now / cycle) * blobs.length;
 		trail = trail.filter(({ born }) => now - born < colourTime + fadeTime);
 		context.clearRect(0, 0, canvas.width, canvas.height);
-		for (const { x, y, hue, born } of trail) {
+		for (const { x, y, size, hue, born } of trail) {
 			context.globalAlpha = Math.min(1, 1 - (now - born - colourTime) / fadeTime);
-			context.drawImage(blobs[Math.floor(hue + shift) % blobs.length], x - scrollX - radius, y - scrollY - radius);
+			const blob = blobs[Math.floor(hue + shift) % blobs.length];
+			context.drawImage(blob, x - scrollX - size, y - scrollY - size, size * 2, size * 2);
 		}
 		drawing = trail.length > 0;
 		if (drawing) requestAnimationFrame(draw);
@@ -143,6 +162,7 @@
 	function move(event: PointerEvent) {
 		const here = { x: event.clientX, y: event.clientY };
 		const path: Point[] = [];
+		setCard(cardAt(here));
 		if (!lastBlob) {
 			path.push(here);
 		} else {
@@ -158,12 +178,13 @@
 		last = here;
 		touchWords([...path, here]);
 
-		circle.style.translate = `${here.x - radius}px ${here.y - radius}px`;
+		circle.style.translate = `calc(${here.x}px - 50%) calc(${here.y}px - 50%)`;
 		circle.classList.toggle('visible', event.pointerType !== 'touch');
 	}
 
 	function leave() {
 		last = lastBlob = null;
+		setCard(null);
 		circle.classList.remove('visible');
 		[...touched].forEach(releaseWord);
 	}
@@ -175,7 +196,15 @@
 		if (event.pointerType === 'touch') leave();
 	});
 	document.documentElement.addEventListener('pointerleave', leave);
-	document.addEventListener('scroll', () => last && touchWords([last]), { passive: true });
+	document.addEventListener(
+		'scroll',
+		() => {
+			if (!last) return;
+			setCard(cardAt(last));
+			touchWords([last]);
+		},
+		{ passive: true }
+	);
 
 	// Keep cycling during the fade, and stop once it is fully grey again.
 	document.addEventListener('transitionend', (event) => {
@@ -229,7 +258,10 @@
 		border: 2px solid #666;
 		border-radius: 50%;
 		opacity: 0;
-		transition: opacity 0.3s;
+		transition:
+			opacity 0.3s,
+			width 0.4s ease-out,
+			height 0.4s ease-out;
 		pointer-events: none;
 	}
 
@@ -248,6 +280,10 @@
 		transition-duration: 0.5s;
 	}
 
+	[data-card] .grey:not(.coloured) {
+		transition-duration: 0.15s;
+	}
+
 	.grey.cycling {
 		animation: rainbow 18s linear infinite;
 	}
@@ -262,7 +298,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.grey {
+		.grey,
+		#colour-circle {
 			transition: none !important;
 		}
 
