@@ -1,7 +1,9 @@
-<!-- Text inside any element with `data-colour` starts grey and keeps its colour once hovered.
+<!-- Text inside any element with `data-colour` starts grey and cycles through the rainbow once hovered.
      data-colour="letters" colours letter by letter, otherwise it goes word by word. -->
 <script>
-	const colours = ['#c2255c', '#b34700', '#8a6100', '#2b7a34', '#0b7285', '#1864ab', '#6741d9'];
+	const cycle = 6000; // ms for one full rainbow, also set in the CSS below
+	const step = 250; // ms between neighbours, so the colours travel as a wave
+	let index = 0;
 
 	for (const element of document.querySelectorAll<HTMLElement>('[data-colour]')) {
 		const byLetter = element.dataset.colour === 'letters';
@@ -19,6 +21,7 @@
 				const span = document.createElement('span');
 				span.className = byLetter ? 'grey grey-letter' : 'grey';
 				span.textContent = part;
+				span.dataset.index = String(index++);
 				wrapper.append(span);
 			}
 			if (byLetter) {
@@ -33,24 +36,55 @@
 		}
 	}
 
-	let next = 0;
 	// Also fires on tap, so it works on touch screens.
 	document.addEventListener('pointerover', (event) => {
 		const target = event.target;
 		if (!(target instanceof HTMLElement) || !target.matches('.grey:not(.coloured)')) return;
-		target.style.color = colours[next++ % colours.length];
+		// Join the wave where it is now, however late this one is hovered.
+		const phase = (performance.now() + cycle - ((Number(target.dataset.index) * step) % cycle)) % cycle;
+		target.style.animationDelay = `${-phase}ms`;
 		target.classList.add('coloured');
 	});
 </script>
 
 <style is:global>
+	@property --rainbow {
+		syntax: '<color>';
+		inherits: false;
+		initial-value: #c2255c;
+	}
+
+	@property --amount {
+		syntax: '<percentage>';
+		inherits: false;
+		initial-value: 0%;
+	}
+
+	/* Every colour is dark enough to read on the light background */
+	@keyframes rainbow {
+		0%, 100% { --rainbow: #c2255c; }
+		14% { --rainbow: #b34700; }
+		28% { --rainbow: #8a6100; }
+		43% { --rainbow: #2b7a34; }
+		57% { --rainbow: #0b7285; }
+		71% { --rainbow: #1864ab; }
+		86% { --rainbow: #6741d9; }
+	}
+
 	body {
 		overflow-x: clip;
 	}
 
 	.grey {
+		--amount: 0%;
 		position: relative;
-		transition: color 0.5s ease-out;
+		color: color-mix(in srgb, var(--rainbow) var(--amount), currentColor);
+		transition: --amount 0.5s ease-out;
+	}
+
+	.grey.coloured {
+		--amount: 100%;
+		animation: rainbow 6s linear infinite;
 	}
 
 	/* A soft bloom of colour behind each title letter */
@@ -90,6 +124,11 @@
 		.grey,
 		.grey-letter::before {
 			transition: none;
+		}
+
+		/* Still a rainbow, just not a moving one */
+		.grey.coloured {
+			animation-play-state: paused;
 		}
 	}
 </style>
