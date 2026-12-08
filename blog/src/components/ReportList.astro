@@ -6,8 +6,14 @@ const reports = await getReports();
 ---
 
 <main>
-	<h2 data-colour>Reports</h2>
-	<ol>
+	<div class="heading">
+		<h2 data-colour>Reports</h2>
+		<button type="button" id="reverse-order" title="Reverse the order">
+			<span data-colour>Newest first ↓</span>
+			<span data-colour hidden>Oldest first ↑</span>
+		</button>
+	</div>
+	<ol id="reports">
 		{
 			reports.map(({ id, data }) => (
 				<li data-card>
@@ -27,11 +33,37 @@ const reports = await getReports();
 	</ol>
 </main>
 
+<script>
+	const button = document.querySelector<HTMLButtonElement>('#reverse-order')!;
+	const list = document.querySelector<HTMLOListElement>('#reports')!;
+
+	button.addEventListener('click', () => {
+		list.append(...[...list.children].reverse());
+		for (const label of button.children) label.toggleAttribute('hidden');
+	});
+</script>
+
 <style>
 	main {
 		max-width: 38rem;
 		margin: 0 auto;
 		padding: 1rem 1.5rem 5rem;
+	}
+
+	.heading {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	button {
+		padding: 0.5rem 0;
+		border: 0;
+		background: none;
+		color: #666;
+		font: inherit;
+		cursor: pointer;
 	}
 
 	h2 {
