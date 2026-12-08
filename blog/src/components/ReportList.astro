@@ -1,0 +1,77 @@
+---
+import { getReports } from '../reports';
+import FormattedDate from './FormattedDate.astro';
+
+const reports = await getReports();
+---
+
+<main>
+	<h2 data-colour>Reports</h2>
+	<ol>
+		{
+			reports.map(({ id, data }) => (
+				<li>
+					<FormattedDate date={data.date} />
+					<h3>
+						<a href={`/reports/${id}/`} data-colour>{data.title}</a>
+						{data.draft && <small>(draft)</small>}
+					</h3>
+					<p>{data.summary}</p>
+				</li>
+			))
+		}
+	</ol>
+</main>
+
+<style>
+	main {
+		max-width: 38rem;
+		margin: 0 auto;
+		padding: 1rem 1.5rem 5rem;
+	}
+
+	h2 {
+		margin: 0;
+		font-size: 1.75rem;
+	}
+
+	ol {
+		margin: 1rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		position: relative;
+		padding: 1.5rem 0;
+		border-top: 1px solid #d4d4d4;
+		color: #666;
+	}
+
+	h3 {
+		margin: 0.25rem 0 0.5rem;
+		color: #2b2b2b;
+		font-size: 1.375rem;
+	}
+
+	a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	/* Stretches the link over the whole card */
+	a::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	li:hover a {
+		text-decoration: underline;
+	}
+
+	p {
+		margin: 0;
+		line-height: 1.6;
+	}
+</style>
