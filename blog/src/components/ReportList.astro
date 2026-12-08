@@ -45,9 +45,9 @@ const reports = await getReports();
 
 <style>
 	main {
-		max-width: 38rem;
+		max-width: 76rem;
 		margin: 0 auto;
-		padding: 1rem 1.5rem 5rem;
+		padding: 0 var(--gutter);
 	}
 
 	.heading {
@@ -68,7 +68,9 @@ const reports = await getReports();
 
 	h2 {
 		margin: 0;
-		font-size: 1.75rem;
+		font-size: clamp(1.75rem, 3.4vw, 3rem);
+		font-weight: 800;
+		letter-spacing: -0.025em;
 	}
 
 	ol {
@@ -79,13 +81,13 @@ const reports = await getReports();
 
 	li {
 		position: relative;
-		padding: 1.5rem 0;
-		border-top: 1px solid #d4d4d4;
+		padding: clamp(1.5rem, 3vw, 2.5rem) 0;
+		border-top: 2px solid #1f1f1f;
 		color: #666;
 	}
 
 	li:last-child {
-		border-bottom: 1px solid #d4d4d4;
+		border-bottom: 2px solid #1f1f1f;
 	}
 
 	.top {
@@ -102,8 +104,11 @@ const reports = await getReports();
 
 	h3 {
 		margin: 0;
-		color: #2b2b2b;
-		font-size: 1.375rem;
+		color: #1f1f1f;
+		font-size: clamp(1.75rem, 5vw, 4rem);
+		font-weight: 800;
+		line-height: 1.05;
+		letter-spacing: -0.035em;
 	}
 
 	a {
@@ -125,7 +130,19 @@ const reports = await getReports();
 		z-index: -1;
 		inset: 0;
 		/* Fades out to the sides, while the lines hold the colour in above and below */
-		mask-image: linear-gradient(to right, transparent, black 20%, black 80%, transparent);
+		mask-image: linear-gradient(
+			to right,
+			transparent,
+			rgb(0 0 0 / 0.16) 8%,
+			rgb(0 0 0 / 0.5) 18%,
+			rgb(0 0 0 / 0.84) 28%,
+			black 38%,
+			black 62%,
+			rgb(0 0 0 / 0.84) 72%,
+			rgb(0 0 0 / 0.5) 82%,
+			rgb(0 0 0 / 0.16) 92%,
+			transparent
+		);
 		/* A brighter version of the text colours */
 		background: hsl(from var(--rainbow) h 95% 72%);
 		opacity: 0;
@@ -135,7 +152,7 @@ const reports = await getReports();
 
 	li:hover::before,
 	li:focus-within::before {
-		opacity: 0.3;
+		opacity: 0.45;
 		transition-duration: 0.25s;
 	}
 

@@ -10,8 +10,4 @@ The player begins in this familiar environment, free to explore its surroundings
 
 However, the starting environment never becomes completely colourful. As the player progresses, they begin to realise that the world extends far beyond the boundaries of their familiar surroundings.
 
-Eventually, they reach a point where an entirely new, vibrant world opens up before them. A world full of colour, life and possibilities, waiting to be explored.
-
 The journey isn't about fixing a broken world. It's about discovering everything that was always out there, waiting to be found.
-
-The experience ends where a new adventure begins. The player is free to explore this newly discovered world, but perhaps the real invitation is to look beyond the screen and discover the colours and possibilities of the world around them.
