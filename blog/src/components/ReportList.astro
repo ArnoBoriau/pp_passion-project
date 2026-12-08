@@ -11,11 +11,15 @@ const reports = await getReports();
 		{
 			reports.map(({ id, data }) => (
 				<li>
-					<FormattedDate date={data.date} />
-					<h3>
-						<a href={`/reports/${id}/`} data-colour>{data.title}</a>
-						{data.draft && <small>(draft)</small>}
-					</h3>
+					<div class="top">
+						<h3>
+							<a href={`/reports/${id}/`} data-colour>{data.title}</a>
+							{data.draft && <small>(draft)</small>}
+						</h3>
+						<span class="date">
+							<FormattedDate date={data.date} />
+						</span>
+					</div>
 					<p>{data.summary}</p>
 				</li>
 			))
@@ -48,8 +52,20 @@ const reports = await getReports();
 		color: #666;
 	}
 
+	.top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.date {
+		white-space: nowrap;
+	}
+
 	h3 {
-		margin: 0.25rem 0 0.5rem;
+		margin: 0;
 		color: #2b2b2b;
 		font-size: 1.375rem;
 	}
